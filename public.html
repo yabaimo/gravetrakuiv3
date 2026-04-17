@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>GraveTrak — Public Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="screen active" id="screen-public">
+  <!-- Landing Top Bar -->
+  <div class="landing-topbar">
+    <div class="topbar-left">
+      <!-- Empty for balance -->
+    </div>
+    <div class="topbar-center">
+      <div class="search-container">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" placeholder="Search cemeteries, graves, or locations…" id="landing-search">
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary" onclick="showAuth()">Login</button>
+    </div>
+  </div>
+
+  <!-- Hamburger menu -->
+  <div class="map-fab hamburger-fab" onclick="togglePubSidebar()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <line x1="3" y1="12" x2="21" y2="12"/>
+      <line x1="3" y1="6" x2="21" y2="6"/>
+      <line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </div>
+
+  <div id="public-map"></div>
+
+  <!-- Zoom controls -->
+  <div class="map-fab zoom-fab">
+    <button class="zoom-btn" onclick="pubMapZoom(1)">+</button>
+    <button class="zoom-btn" onclick="pubMapZoom(-1)">−</button>
+  </div>
+
+  <!-- Legend -->
+  <div class="map-fab legend-fab">
+    <div class="legend-title">Grave Status</div>
+    <div class="legend-row"><div class="legend-dot" style="background:var(--emerald)"></div>Available</div>
+    <div class="legend-row"><div class="legend-dot" style="background:var(--red)"></div>Occupied</div>
+    <div class="legend-row"><div class="legend-dot" style="background:var(--amber)"></div>Reserved</div>
+  </div>
+
+  <!-- Filters -->
+  <div class="map-fab filters-fab">
+    <div class="legend-title">Filters</div>
+    <div class="filter-chip on">All Graves</div>
+    <div class="filter-chip">Available Only</div>
+    <div class="filter-chip">Occupied Only</div>
+  </div>
+
+  <!-- Pub Sidebar -->
+  <div class="pub-sidebar" id="pub-sidebar">
+    <div class="pub-sidebar-head">
+      <div class="pub-sidebar-brand">
+        <div class="topbar-icon" style="width:28px;height:28px;border-radius:7px"><svg viewBox="0 0 24 24"><path fill="white" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg></div>
+        <span style="font-size:15px;font-weight:700;color:var(--text-primary)">GraveTrak</span>
+      </div>
+      <div class="close-sidebar" onclick="togglePubSidebar()">✕</div>
+    </div>
+    <div style="padding:8px 8px">
+      <div class="pub-nav-item active"><span class="pub-nav-ico">🗺️</span>Cemetery Overview</div>
+      <div class="pub-nav-item" onclick="switchPubPanel('search')"><span class="pub-nav-ico">🔎</span>Search Results / Filters</div>
+      <div class="pub-nav-item" onclick="switchPubPanel('layers')"><span class="pub-nav-ico">🧭</span>Map Layers</div>
+      <div class="pub-nav-item" onclick="switchPubPanel('stats')"><span class="pub-nav-ico">📊</span>Public Statistics</div>
+      <div class="pub-nav-item" onclick="switchPubPanel('about')"><span class="pub-nav-ico">ℹ️</span>About GraveTrak</div>
+    </div>
+    <div class="pub-sidebar-footer">
+      <div class="d-flex align-center gap-8 mb-0">
+        <div class="avatar">GT</div>
+        <div><div style="font-size:13px;font-weight:600;color:var(--text-primary)">GraveTrak</div><div style="font-size:11px;color:var(--text-muted)">Public Access</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grave Info Panel -->
+  <div class="grave-panel" id="grave-panel">
+    <div class="gp-header">
+      <div><div class="gp-id" id="gp-id">A-001</div><div class="gp-name" id="gp-name">Maria Santos</div></div>
+      <button class="gp-close" onclick="closeGravePanel()">✕</button>
+    </div>
+    <div class="gp-body">
+      <div class="gp-row"><span class="gp-label">Status</span><span class="gp-val" id="gp-status"></span></div>
+      <div class="gp-row"><span class="gp-label">Dates</span><span class="gp-val" id="gp-dates"></span></div>
+      <div class="gp-row"><span class="gp-label">Location</span><span class="gp-val" id="gp-loc"></span></div>
+      <div class="gp-row"><span class="gp-label">Plot Type</span><span class="gp-val">Standard (2 × 1 m)</span></div>
+    </div>
+    <div class="gp-footer" id="gp-actions"></div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

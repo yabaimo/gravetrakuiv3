@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>GraveTrak — Sign In</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════════
+  AUTH SCREEN
+═══════════════════════════════ -->
+<div class="screen active" id="screen-auth">
+  <div class="auth-bg"></div>
+  <div class="auth-grid"></div>
+  <div class="auth-card" id="auth-card">
+    <div class="auth-brand">
+      <div class="auth-brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">GraveTrak</div>
+        <div class="brand-sub">Gov. Cemetery GIS · v2.0</div>
+      </div>
+    </div>
+    <div id="auth-login-form">
+      <button class="btn btn-ghost btn-sm" onclick="showLanding()" style="position:absolute;top:20px;left:20px;">← Back</button>
+      <div class="auth-heading">Sign in to your account</div>
+      <div class="auth-sub">Access the cemetery management system</div>
+      <div class="field"><label class="field-label">Email Address</label><input class="field-input" type="email" value="admin@lgu.gov.ph" placeholder="you@lgu.gov.ph"></div>
+      <div class="field"><label class="field-label">Password</label><input class="field-input" type="password" value="••••••••" placeholder="••••••••"></div>
+      <div class="field-row">
+        <label class="field-check"><input type="checkbox" checked> Keep me signed in</label>
+        <a href="#" class="link" style="font-size:13px">Forgot password?</a>
+      </div>
+      <button class="btn-auth" onclick="validateAndLogin('user')">Sign In</button>
+      <div class="auth-switch">New user? <span class="link" onclick="toggleRegister()">Create account</span></div>
+    </div>
+    <div id="auth-register-form" style="display:none">
+      <button class="btn btn-ghost btn-sm" onclick="toggleRegister()" style="position:absolute;top:20px;left:20px;">← Back to Login</button>
+      <div class="auth-heading">Create Account</div>
+      <div class="auth-sub">Register for public access</div>
+      <div class="grid-2"><div class="field"><label class="field-label">First Name</label><input class="field-input" placeholder="Juan"></div><div class="field"><label class="field-label">Last Name</label><input class="field-input" placeholder="Cruz"></div></div>
+      <div class="field"><label class="field-label">Email</label><input class="field-input" type="email" placeholder="juan@email.com"></div>
+      <div class="field"><label class="field-label">Password</label><input class="field-input" type="password" placeholder="Min. 8 characters"></div>
+      <div class="field"><label class="field-label">Confirm Password</label><input class="field-input" type="password" placeholder="Re-enter password"></div>
+      <button class="btn-auth" onclick="validateAndLogin('user')">Create Account</button>
+      <div class="auth-switch">Already have an account? <span class="link" onclick="toggleRegister()">Sign in</span></div>
+    </div>
+    <div class="demo-section">
+      <div class="demo-tag">Quick Demo Access</div>
+      <div class="demo-grid">
+        <button class="demo-role-btn" onclick="loginAs('user')"><span class="role-dot" style="background:var(--accent)"></span>Public User</button>
+        <button class="demo-role-btn" onclick="loginAs('admin')"><span class="role-dot" style="background:var(--amber)"></span>City Admin</button>
+        <button class="demo-role-btn" onclick="loginAs('mayor')"><span class="role-dot" style="background:var(--violet)"></span>Mayor's Office</button>
+        <button class="demo-role-btn" onclick="loginAs('planning')"><span class="role-dot" style="background:var(--emerald)"></span>City Planning</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>GraveTrak — Geospatial Cemetery Management System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<style>
+/* ════════════════════════════════════════
+   DESIGN TOKENS
+════════════════════════════════════════ */
+:root{
+  --bg-base:#0a0e1a;
+  --bg-surface:#0f1629;
+  --bg-elevated:#151d35;
+  --bg-card:#1a2340;
+  --bg-card-hover:#1e2848;
+  --bg-glass:rgba(15,22,41,0.82);
+  --bg-glass-light:rgba(26,35,64,0.75);
+
+  --border:#1e2d50;
+  --border-light:#243660;
+  --border-subtle:rgba(100,130,200,0.12);
+
+  --accent:#3b82f6;
+  --accent-glow:rgba(59,130,246,0.25);
+  --accent-light:#60a5fa;
+  --accent-dark:#1d4ed8;
+
+  --emerald:#10b981;
+  --emerald-glow:rgba(16,185,129,0.2);
+  --amber:#f59e0b;
+  --amber-glow:rgba(245,158,11,0.2);
+  --red:#ef4444;
+  --red-glow:rgba(239,68,68,0.2);
+  --violet:#8b5cf6;
+  --cyan:#06b6d4;
+
+  --text-primary:#e2e8f0;
+  --text-secondary:#94a3b8;
+  --text-muted:#4a5568;
+  --text-accent:#93c5fd;
+
+  --radius-sm:6px;
+  --radius:10px;
+  --radius-lg:14px;
+  --radius-xl:20px;
+  --radius-pill:999px;
+
+  --shadow-sm:0 2px 8px rgba(0,0,0,.4);
+  --shadow:0 4px 20px rgba(0,0,0,.5);
+  --shadow-lg:0 12px 48px rgba(0,0,0,.6);
+  --shadow-accent:0 4px 24px rgba(59,130,246,.3);
+
+  --font:'Poppins',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+
+  --sidebar-w:260px;
+  --topbar-h:58px;
+  --transition:all .22s cubic-bezier(.4,0,.2,1);
+}
+
+/* ════════════════════════════════════════
+   RESET & BASE
+════════════════════════════════════════ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;font-family:var(--font);background:var(--bg-base);color:var(--text-primary);font-size:14px;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:3px}
+button,input,select,textarea{font-family:var(--font)}
+a{color:var(--accent-light);text-decoration:none}
+
+/* ════════════════════════════════════════
+   LOADING SCREEN
+════════════════════════════════════════ */
+.loading-screen{
+  position:fixed;inset:0;z-index:9999;
+  background:var(--bg-base);
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:20px;
+}
+.loading-brand{
+  display:flex;align-items:center;gap:12px;
+  animation:pulse 2s ease-in-out infinite;
+}
+.loading-icon{
+  width:44px;height:44px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-dark));
+  border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:var(--shadow-accent);
+}
+.loading-icon svg{width:22px;height:22px;fill:white}
+.loading-text{font-size:18px;font-weight:700;color:var(--text-primary);letter-spacing:-.4px}
+.loading-spinner{
+  width:32px;height:32px;
+  border:3px solid var(--border);
+  border-top:3px solid var(--accent);
+  border-radius:50%;
+  animation:spin 1s linear infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.7}}
+@keyframes spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}
+
+/* ════════════════════════════════════════
+   MAIN CONTENT AREA
+════════════════════════════════════════ */
+.main-content{
+  width:100%;height:100vh;
+  position:relative;overflow:hidden;
+}
+.page-frame{
+  width:100%;height:100%;
+  border:none;
+  background:transparent;
+  pointer-events: auto;
+  z-index: 1;
+}
+</style>
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div class="loading-screen" id="loading-screen">
+  <div class="loading-brand">
+    <div class="loading-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+    </div>
+    <div class="loading-text">GraveTrak</div>
+  </div>
+  <div class="loading-spinner"></div>
+</div>
+
+<!-- Main Content Area -->
+<div class="main-content" id="main-content" style="display:none;">
+  <iframe class="page-frame" id="page-frame" src="" frameborder="0"></iframe>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// PAGE NAVIGATION SYSTEM
+// ════════════════════════════════════════
+
+// Page routing configuration
+const pages = {
+  'auth': 'auth.html',
+  'public': 'public.html',
+  'admin': 'admin.html'
+};
+
+// Current user state
+let currentUser = null;
+let currentPage = 'public'; // Default to public page
+
+// Initialize application
+function init() {
+  // Check URL parameters for direct page access
+  const urlParams = new URLSearchParams(window.location.search);
+  const pageParam = urlParams.get('page');
+  const roleParam = urlParams.get('role');
+
+  // Set initial page based on parameters or default
+  if (pageParam && pages[pageParam]) {
+    currentPage = pageParam;
+  }
+
+  // Simulate user authentication check (replace with real auth logic)
+  if (roleParam) {
+    currentUser = { role: roleParam };
+    if (roleParam === 'admin' || roleParam === 'mayor' || roleParam === 'planning') {
+      currentPage = 'admin';
+    } else if (roleParam === 'user') {
+      currentPage = 'public';
+    }
+  }
+
+  // Load initial page
+  loadPage(currentPage);
+
+  // Hide loading screen after a short delay
+  setTimeout(() => {
+    document.getElementById('loading-screen').style.display = 'none';
+    document.getElementById('main-content').style.display = 'block';
+  }, 1500);
+}
+
+// Load a specific page
+function loadPage(pageKey) {
+  if (!pages[pageKey]) {
+    console.error('Page not found:', pageKey);
+    return;
+  }
+
+  currentPage = pageKey;
+  const iframe = document.getElementById('page-frame');
+  iframe.src = pages[pageKey];
+
+  // Update URL without page reload
+  const url = new URL(window.location);
+  url.searchParams.set('page', pageKey);
+  if (currentUser) {
+    url.searchParams.set('role', currentUser.role);
+  }
+  window.history.pushState({}, '', url);
+
+  // Notify iframe when page is loaded
+  iframe.onload = function() {
+    setTimeout(() => {
+      // Use '*' for file:// protocol, otherwise use origin
+      const targetOrigin = window.location.protocol === 'file:' ? '*' : window.location.origin;
+      iframe.contentWindow.postMessage({ action: 'page-loaded' }, targetOrigin);
+    }, 100);
+  };
+}
+
+// Navigation functions (called from iframe pages)
+function showAuth() {
+  loadPage('auth');
+}
+
+function showPublic() {
+  currentUser = { role: 'user' };
+  loadPage('public');
+}
+
+function showAdmin(role = 'admin') {
+  currentUser = { role: role };
+  loadPage('admin');
+}
+
+function logout() {
+  currentUser = null;
+  loadPage('public');
+  // Clear URL parameters
+  const url = new URL(window.location);
+  url.searchParams.delete('role');
+  window.history.pushState({}, '', url);
+}
+
+// Handle browser back/forward buttons
+window.addEventListener('popstate', function(event) {
+  const urlParams = new URLSearchParams(window.location.search);
+  const pageParam = urlParams.get('page') || 'public';
+  loadPage(pageParam);
+});
+
+// Listen for messages from iframe pages
+window.addEventListener('message', function(event) {
+  // For file:// protocol, allow null origin (development environment)
+  if (event.origin !== window.location.origin && event.origin !== 'null' && window.location.protocol !== 'file:') return;
+
+  const { action, data } = event.data;
+
+  switch (action) {
+    case 'navigate':
+      if (data.page) {
+        loadPage(data.page);
+      }
+      break;
+    case 'login':
+      if (data.role) {
+        currentUser = { role: data.role };
+        if (['admin', 'mayor', 'planning'].includes(data.role)) {
+          loadPage('admin');
+        } else {
+          loadPage('public');
+        }
+      }
+      break;
+    case 'logout':
+      logout();
+      break;
+  }
+});
+
+// Initialize when DOM is ready
+document.addEventListener('DOMContentLoaded', init);
+</script>
+
+</body>
+</html>
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:3px}
+button,input,select,textarea{font-family:var(--font)}
+a{color:var(--accent-light);text-decoration:none}
+
+/* ════════════════════════════════════════
+   SCREENS
+════════════════════════════════════════ */
+.screen{display:none;width:100%;height:100vh;position:fixed;inset:0;z-index:1000}
+.screen.active{display:flex}
+
+/* ════════════════════════════════════════
+   AUTH
+════════════════════════════════════════ */
+#screen-auth{
+  background:var(--bg-base);
+  align-items:center;justify-content:center;
+  overflow:hidden;
+}
+.auth-bg{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 40%, rgba(59,130,246,.12) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 80% at 80% 60%, rgba(139,92,246,.08) 0%, transparent 60%),
+    radial-gradient(ellipse 100% 100% at 50% 0%, rgba(16,185,129,.06) 0%, transparent 50%);
+  animation:bgPulse 8s ease-in-out infinite alternate;
+}
+@keyframes bgPulse{from{opacity:.7}to{opacity:1}}
+.auth-grid{
+  position:absolute;inset:0;
+  background-image:linear-gradient(rgba(59,130,246,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(59,130,246,.04) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+.auth-card{
+  position:relative;z-index:1;
+  width:440px;
+  background:var(--bg-glass);
+  border:1px solid var(--border);
+  border-radius:var(--radius-xl);
+  padding:44px 40px;
+  backdrop-filter:blur(20px);
+  box-shadow:var(--shadow-lg),inset 0 1px 0 rgba(255,255,255,.05);
+  animation:authIn .5s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes authIn{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+.auth-brand{display:flex;align-items:center;gap:12px;margin-bottom:36px}
+.auth-brand-icon{
+  width:44px;height:44px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-dark));
+  border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:var(--shadow-accent);
+  flex-shrink:0;
+}
+.auth-brand-icon svg{width:22px;height:22px;fill:white}
+.brand-name{font-size:22px;font-weight:700;color:var(--text-primary);letter-spacing:-.4px}
+.brand-sub{font-size:10px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:1.5px;font-family:var(--mono)}
+.auth-heading{font-size:20px;font-weight:600;color:var(--text-primary);margin-bottom:4px}
+.auth-sub{font-size:13px;color:var(--text-secondary);margin-bottom:28px}
+.field{margin-bottom:16px}
+.field-label{font-size:11px;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;display:block}
+.field-input{
+  width:100%;padding:11px 14px;
+  background:rgba(255,255,255,.04);
+  border:1px solid var(--border-light);
+  border-radius:var(--radius);
+  color:var(--text-primary);font-size:14px;
+  outline:none;transition:var(--transition);
+}
+.field-input:focus{border-color:var(--accent);background:rgba(59,130,246,.05);box-shadow:0 0 0 3px var(--accent-glow)}
+.field-input::placeholder{color:var(--text-muted)}
+.field-row{display:flex;align-items:center;justify-content:space-between;margin:4px 0 20px}
+.field-check{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--text-secondary);cursor:pointer}
+.field-check input{accent-color:var(--accent);width:14px;height:14px}
+.btn-auth{
+  width:100%;padding:13px;
+  background:linear-gradient(135deg,var(--accent),var(--accent-dark));
+  border:none;border-radius:var(--radius);
+  color:white;font-size:14px;font-weight:600;
+  cursor:pointer;transition:var(--transition);
+  box-shadow:var(--shadow-accent);letter-spacing:.2px;
+}
+.btn-auth:hover{opacity:.9;transform:translateY(-1px);box-shadow:0 8px 28px rgba(59,130,246,.4)}
+.btn-auth:active{transform:translateY(0)}
+.auth-switch{text-align:center;margin-top:18px;font-size:13px;color:var(--text-secondary)}
+.link{color:var(--accent-light);cursor:pointer;font-weight:500}
+.link:hover{color:white}
+.demo-section{margin-top:24px;padding-top:20px;border-top:1px solid var(--border)}
+.demo-tag{font-size:10px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-family:var(--mono);margin-bottom:10px}
+.demo-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.demo-role-btn{
+  padding:10px 12px;
+  background:rgba(255,255,255,.03);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  color:var(--text-secondary);font-size:12px;font-weight:500;
+  cursor:pointer;transition:var(--transition);display:flex;align-items:center;gap:8px;
+}
+.demo-role-btn:hover{background:rgba(59,130,246,.1);border-color:var(--accent);color:var(--accent-light)}
+.demo-role-btn .role-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ════════════════════════════════════════
+   APP SHELL (non-public roles)
+════════════════════════════════════════ */
+#screen-app{display:none;flex-direction:column}
+#screen-app.active{display:flex}
+.app-topbar{
+  height:var(--topbar-h);flex-shrink:0;
+  background:var(--bg-glass);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(16px);
+  display:flex;align-items:center;padding:0 20px;gap:14px;
+  z-index:200;position:relative;
+}
+.topbar-brand{display:flex;align-items:center;gap:10px;width:var(--sidebar-w);flex-shrink:0}
+.topbar-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--accent),var(--accent-dark));border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.topbar-icon svg{width:16px;height:16px;fill:white}
+.topbar-name{font-size:16px;font-weight:700;color:var(--text-primary);letter-spacing:-.3px}
+.topbar-search{
+  flex:1;max-width:440px;position:relative;
+}
+.topbar-search input{
+  width:100%;padding:9px 14px 9px 40px;
+  background:rgba(255,255,255,.04);
+  border:1px solid var(--border);border-radius:var(--radius-pill);
+  color:var(--text-primary);font-size:13px;outline:none;transition:var(--transition);
+}
+.topbar-search input:focus{border-color:var(--accent);background:rgba(59,130,246,.05)}
+.topbar-search-ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--text-muted)}
+.topbar-search-ico svg{width:15px;height:15px}
+.topbar-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.topbar-btn{
+  width:34px;height:34px;border-radius:50%;
+  background:rgba(255,255,255,.04);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--text-secondary);transition:var(--transition);position:relative;
+}
+.topbar-btn:hover{background:rgba(59,130,246,.1);border-color:var(--accent);color:var(--accent-light)}
+.topbar-btn svg{width:16px;height:16px}
+.notif-dot{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--red);border:2px solid var(--bg-surface)}
+.role-badge{padding:4px 12px;border-radius:var(--radius-pill);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;font-family:var(--mono)}
+.rb-admin{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.3)}
+.rb-mayor{background:rgba(139,92,246,.15);color:#a78bfa;border:1px solid rgba(139,92,246,.3)}
+.rb-planning{background:rgba(16,185,129,.15);color:var(--emerald);border:1px solid rgba(16,185,129,.3)}
+.rb-user{background:rgba(59,130,246,.15);color:var(--accent-light);border:1px solid rgba(59,130,246,.3)}
+.avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--violet));display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;cursor:pointer;border:2px solid rgba(255,255,255,.1)}
+
+.app-body{display:flex;flex:1;overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{
+  width:var(--sidebar-w);flex-shrink:0;
+  background:var(--bg-surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  overflow:hidden;transition:width .25s cubic-bezier(.4,0,.2,1);
+}
+.sidebar.collapsed{width:0;border-right:none}
+.sidebar-scroll{flex:1;overflow-y:auto;padding:12px 0}
+.nav-group-label{padding:14px 16px 5px;font-size:10px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-family:var(--mono);white-space:nowrap}
+.nav-item{
+  display:flex;align-items:center;gap:11px;
+  padding:10px 16px;cursor:pointer;
+  transition:var(--transition);white-space:nowrap;
+  color:var(--text-secondary);position:relative;
+  border-left:3px solid transparent;
+  margin:1px 8px;border-radius:var(--radius);
+}
+.nav-item:hover{background:rgba(59,130,246,.08);color:var(--text-primary)}
+.nav-item.active{background:rgba(59,130,246,.12);color:var(--accent-light);border-left-color:var(--accent)}
+.nav-ico{width:20px;height:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:15px}
+.nav-txt{font-size:13px;font-weight:500;overflow:hidden}
+.nav-badge{margin-left:auto;background:var(--red);color:white;font-size:9px;font-weight:700;padding:1px 6px;border-radius:var(--radius-pill);font-family:var(--mono)}
+.sidebar-footer{padding:12px;border-top:1px solid var(--border)}
+.sidebar-user{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:var(--radius);cursor:pointer;transition:var(--transition);white-space:nowrap}
+.sidebar-user:hover{background:rgba(255,255,255,.04)}
+.su-info{overflow:hidden}
+.su-name{font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.su-role{font-size:11px;color:var(--text-muted)}
+
+/* MAIN */
+.main{flex:1;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.panel{display:none;flex:1;flex-direction:column;overflow:hidden}
+.panel.active{display:flex}
+.scroll-panel{flex:1;overflow-y:auto;padding:24px}
+
+/* ════════════════════════════════════════
+   PUBLIC LANDING PAGE
+════════════════════════════════════════ */
+.landing-topbar{
+  position:absolute;top:0;left:0;right:0;z-index:1000;
+  display:flex;align-items:center;padding:16px 24px;
+  background: transparent;
+  backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(30,45,80,0.3);
+  box-shadow:0 4px 20px rgba(0,0,0,0.3);
+}
+.topbar-left{flex:0 0 200px;}
+.topbar-center{flex:1;display:flex;justify-content:center;}
+.topbar-right{flex:0 0 200px;display:flex;justify-content:flex-end;}
+.search-container{
+  position:relative;width:100%;
+  background:rgba(255,255,255,0.1);backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,0.2);
+  border-radius:50px;padding:0 20px;
+  display:flex;align-items:center;gap:12px;
+  box-shadow:0 4px 20px rgba(0,0,0,0.15);
+  transition:all 0.3s ease;
+}
+.search-container:hover{
+  background:rgba(255,255,255,0.15);
+  box-shadow:0 8px 30px rgba(0,0,0,0.2);
+}
+.search-container svg{width:20px;height:20px;color:rgba(255,255,255,0.7);flex-shrink:0}
+.search-container input{
+  flex:1;background:none;border:none;outline:none;
+  color:white;font-size:16px;font-family:var(--font);
+  padding:12px 0;
+}
+.search-container input::placeholder{color:rgba(255,255,255,0.5)}
+
+/* ════════════════════════════════════════
+   PUBLIC LANDING PAGE
+════════════════════════════════════════ */
+#public-map{position:absolute;inset:0;z-index:1;width:100vw;height:100vh;}
+
+/* floating UI on public map */
+.map-fab{
+  position:absolute;z-index:500;
+  background:var(--bg-glass);
+  backdrop-filter:blur(16px);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-lg);
+  transition:var(--transition);
+}
+.hamburger-fab{
+  top:16px;left:16px;
+  width:44px;height:44px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;border-radius:var(--radius-lg);
+}
+.hamburger-fab:hover{background:rgba(59,130,246,.15);border-color:var(--accent)}
+.hamburger-fab svg{width:20px;height:20px;color:var(--text-primary)}
+.search-fab{
+  top:16px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:0;
+  width:380px;height:44px;
+  padding:0 14px;
+  border-radius:var(--radius-pill);
+}
+.search-fab input{
+  flex:1;background:none;border:none;outline:none;
+  color:var(--text-primary);font-size:14px;font-family:var(--font);
+}
+.search-fab input::placeholder{color:var(--text-muted)}
+.search-fab svg{width:16px;height:16px;color:var(--text-muted);flex-shrink:0;margin-right:10px}
+.zoom-fab{top:16px;right:16px;display:flex;flex-direction:column;overflow:hidden}
+.zoom-btn{
+  width:40px;height:40px;
+  background:none;border:none;cursor:pointer;
+  color:var(--text-primary);font-size:18px;font-weight:300;
+  transition:var(--transition);display:flex;align-items:center;justify-content:center;
+}
+.zoom-btn:hover{background:rgba(59,130,246,.1);color:var(--accent-light)}
+.zoom-btn+.zoom-btn{border-top:1px solid var(--border)}
+.legend-fab{
+  bottom:24px;left:16px;
+  padding:14px 16px;
+}
+.legend-title{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;font-family:var(--mono);margin-bottom:10px}
+.legend-row{display:flex;align-items:center;gap:9px;margin-bottom:7px;font-size:12px;color:var(--text-secondary)}
+.legend-row:last-child{margin-bottom:0}
+.legend-dot{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+.filters-fab{
+  bottom:24px;right:16px;
+  padding:14px 16px;min-width:180px;
+}
+.filter-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 11px;border-radius:var(--radius-pill);
+  font-size:11px;font-weight:500;cursor:pointer;
+  border:1px solid var(--border);color:var(--text-secondary);
+  background:rgba(255,255,255,.03);transition:var(--transition);margin:3px;
+}
+.filter-chip:hover,.filter-chip.on{background:rgba(59,130,246,.15);border-color:var(--accent);color:var(--accent-light)}
+.pub-sidebar{
+  position:absolute;top:0;left:0;bottom:0;z-index:600;
+  width:280px;
+  background:var(--bg-glass);
+  backdrop-filter:blur(20px);
+  border-right:1px solid var(--border);
+  transform:translateX(-100%);
+  transition:transform .3s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;
+  box-shadow:var(--shadow-lg);
+}
+.pub-sidebar.open{transform:none}
+.pub-sidebar-head{
+  padding:16px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.pub-sidebar-brand{display:flex;align-items:center;gap:10px}
+.close-sidebar{
+  width:28px;height:28px;border-radius:var(--radius-sm);
+  background:rgba(255,255,255,.05);border:1px solid var(--border);
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  color:var(--text-secondary);font-size:16px;transition:var(--transition);
+}
+.close-sidebar:hover{background:rgba(239,68,68,.1);border-color:var(--red);color:var(--red)}
+.pub-nav-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 16px;cursor:pointer;
+  color:var(--text-secondary);transition:var(--transition);
+  font-size:13px;font-weight:500;
+}
+.pub-nav-item:hover{background:rgba(59,130,246,.08);color:var(--text-primary)}
+.pub-nav-item.active{color:var(--accent-light)}
+.pub-sidebar-footer{padding:14px 16px;border-top:1px solid var(--border);margin-top:auto}
+
+/* GRAVE INFO PANEL (public) */
+.grave-panel{
+  position:absolute;top:16px;right:72px;z-index:550;
+  width:300px;
+  background:var(--bg-glass);
+  backdrop-filter:blur(20px);
+  border:1px solid var(--border);
+  border-radius:var(--radius-xl);
+  box-shadow:var(--shadow-lg);
+  display:none;
+  animation:panelIn .2s ease;
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.grave-panel.show{display:block}
+.gp-header{padding:16px 16px 12px;border-bottom:1px solid var(--border-subtle);display:flex;align-items:flex-start;justify-content:space-between}
+.gp-id{font-size:10px;font-family:var(--mono);color:var(--text-muted);margin-bottom:3px}
+.gp-name{font-size:16px;font-weight:700;color:var(--text-primary)}
+.gp-close{width:26px;height:26px;border-radius:var(--radius-sm);background:rgba(255,255,255,.05);border:none;cursor:pointer;color:var(--text-secondary);font-size:15px;display:flex;align-items:center;justify-content:center;transition:var(--transition)}
+.gp-close:hover{background:rgba(239,68,68,.1);color:var(--red)}
+.gp-body{padding:14px 16px}
+.gp-row{display:flex;gap:10px;margin-bottom:10px;font-size:13px}
+.gp-label{color:var(--text-muted);width:72px;flex-shrink:0;font-size:12px}
+.gp-val{color:var(--text-secondary);font-weight:500}
+.gp-footer{padding:12px 16px;border-top:1px solid var(--border-subtle);display:flex;gap:8px}
+
+/* ════════════════════════════════════════
+   BUTTONS
+════════════════════════════════════════ */
+.btn{padding:9px 18px;border-radius:var(--radius);font-size:13px;font-weight:600;cursor:pointer;border:none;transition:var(--transition);font-family:var(--font);letter-spacing:.2px}
+.btn-primary{background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:white;box-shadow:var(--shadow-accent)}
+.btn-primary:hover{opacity:.9;transform:translateY(-1px)}
+.btn-ghost{background:rgba(255,255,255,.05);color:var(--text-secondary);border:1px solid var(--border)}
+.btn-ghost:hover{background:rgba(255,255,255,.08);color:var(--text-primary)}
+.btn-success{background:rgba(16,185,129,.15);color:var(--emerald);border:1px solid rgba(16,185,129,.3)}
+.btn-success:hover{background:rgba(16,185,129,.25)}
+.btn-danger{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.3)}
+.btn-danger:hover{background:rgba(239,68,68,.25)}
+.btn-sm{padding:6px 13px;font-size:12px}
+.btn-xs{padding:4px 10px;font-size:11px}
+.btn-icon{width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-sm);background:rgba(255,255,255,.05);border:1px solid var(--border);cursor:pointer;color:var(--text-secondary);transition:var(--transition)}
+.btn-icon:hover{background:rgba(59,130,246,.1);border-color:var(--accent);color:var(--accent-light)}
+.btn-icon svg{width:14px;height:14px}
+
+/* ════════════════════════════════════════
+   CARDS
+════════════════════════════════════════ */
+.card{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  overflow:hidden;
+  transition:var(--transition);
+}
+.card:hover{border-color:var(--border-light)}
+.card-head{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.card-title{font-size:14px;font-weight:600;color:var(--text-primary)}
+.card-sub{font-size:12px;color:var(--text-muted);margin-top:2px}
+.card-body{padding:20px}
+
+/* ════════════════════════════════════════
+   STATS / KPI
+════════════════════════════════════════ */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi-card{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  padding:18px 20px;
+  position:relative;overflow:hidden;
+  transition:var(--transition);
+}
+.kpi-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,var(--kpi-color,var(--accent)) 0%,transparent 60%);opacity:.06}
+.kpi-card:hover{border-color:var(--border-light);transform:translateY(-2px);box-shadow:var(--shadow)}
+.kpi-icon{width:38px;height:38px;border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:18px;margin-bottom:14px;background:rgba(255,255,255,.05)}
+.kpi-val{font-size:30px;font-weight:700;color:var(--text-primary);line-height:1;letter-spacing:-1px;margin-bottom:5px}
+.kpi-label{font-size:11px;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:.8px;font-family:var(--mono)}
+.kpi-trend{display:flex;align-items:center;gap:5px;margin-top:8px;font-size:12px}
+.trend-up{color:var(--emerald)}
+.trend-down{color:var(--red)}
+
+/* ════════════════════════════════════════
+   STATUS BADGES
+════════════════════════════════════════ */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:var(--radius-pill);font-size:11px;font-weight:600;font-family:var(--mono)}
+.badge::before{content:'';width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.badge-green{background:rgba(16,185,129,.15);color:var(--emerald);border:1px solid rgba(16,185,129,.25)}.badge-green::before{background:var(--emerald)}
+.badge-red{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.25)}.badge-red::before{background:var(--red)}
+.badge-amber{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid rgba(245,158,11,.25)}.badge-amber::before{background:var(--amber)}
+.badge-blue{background:rgba(59,130,246,.15);color:var(--accent-light);border:1px solid rgba(59,130,246,.25)}.badge-blue::before{background:var(--accent)}
+.badge-violet{background:rgba(139,92,246,.15);color:#a78bfa;border:1px solid rgba(139,92,246,.25)}.badge-violet::before{background:var(--violet)}
+
+/* ════════════════════════════════════════
+   TABLE
+════════════════════════════════════════ */
+.data-table{width:100%;border-collapse:collapse}
+.data-table th{text-align:left;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;padding:10px 16px;border-bottom:1px solid var(--border);font-family:var(--mono);white-space:nowrap}
+.data-table td{padding:12px 16px;border-bottom:1px solid var(--border-subtle);font-size:13px;color:var(--text-secondary);vertical-align:middle}
+.data-table tr:last-child td{border-bottom:none}
+.data-table tr:hover td{background:rgba(255,255,255,.02)}
+.mono-id{font-family:var(--mono);font-size:11px;color:var(--text-muted)}
+
+/* ════════════════════════════════════════
+   MODAL
+════════════════════════════════════════ */
+.modal-overlay{
+  position:fixed;inset:0;z-index:9000;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(0px);
+  display:none;align-items:center;justify-content:center;
+  animation:fadeIn .15s ease;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal-overlay.open{display:flex}
+.modal{
+  background:var(--bg-elevated);
+  border:1px solid var(--border);
+  border-radius:var(--radius-xl);
+  width:480px;max-width:92vw;
+  box-shadow:var(--shadow-lg);
+  animation:modalIn .2s cubic-bezier(.34,1.56,.64,1);
+  overflow:hidden;
+}
+@keyframes modalIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+.modal-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-size:16px;font-weight:700;color:var(--text-primary)}
+.modal-close{background:rgba(255,255,255,.05);border:1px solid var(--border);width:30px;height:30px;border-radius:var(--radius-sm);cursor:pointer;color:var(--text-secondary);font-size:16px;display:flex;align-items:center;justify-content:center;transition:var(--transition)}
+.modal-close:hover{background:rgba(239,68,68,.1);color:var(--red);border-color:var(--red)}
+.modal-body{padding:24px}
+.modal-footer{padding:16px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end}
+.detail-row{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start}
+.detail-label{font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.6px;width:110px;flex-shrink:0;padding-top:1px;font-family:var(--mono)}
+.detail-val{font-size:13px;color:var(--text-secondary);flex:1}
+
+/* ════════════════════════════════════════
+   COLUMBARIUM SYSTEM
+════════════════════════════════════════ */
+.col-grid{display:flex;flex-direction:row;gap:20px;flex-wrap:wrap;justify-content:center;padding:20px 0}
+.columbarium{
+  background:var(--bg-card);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  padding:16px;
+  display:flex;flex-direction:column;align-items:center;
+  box-shadow:var(--shadow);
+  transition:var(--transition);
+  min-width:120px;
+}
+.columbarium:hover{box-shadow:var(--shadow-lg);transform:translateY(-2px)}
+.columbarium.selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-glow)}
+.col-header{
+  font-size:14px;font-weight:700;color:var(--text-primary);
+  margin-bottom:12px;text-align:center;
+}
+.col-slots{display:flex;flex-direction:column;gap:8px}
+.col-slot{
+  width:60px;height:60px;border-radius:var(--radius);
+  cursor:pointer;transition:var(--transition);
+  display:flex;align-items:center;justify-content:center;
+  font-size:12px;font-weight:600;color:white;
+  position:relative;
+}
+.col-slot:hover{transform:scale(1.05);box-shadow:var(--shadow)}
+.slot-available{background:var(--emerald)}
+.slot-occupied{background:var(--red)}
+.slot-reserved{background:var(--emerald)} /* treat as available */
+
+/* ════════════════════════════════════════
+   ADMIN MAP PANEL (graves)
+════════════════════════════════════════ */
+#admin-map{width:100%;height:100%}
+
+/* ════════════════════════════════════════
+   MAYOR DASHBOARD
+════════════════════════════════════════ */
+.mayor-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px}
+.timeline{list-style:none}
+.tl-item{display:flex;gap:14px;padding-bottom:18px;position:relative}
+.tl-item::before{content:'';position:absolute;left:13px;top:26px;bottom:0;width:1.5px;background:var(--border)}
+.tl-item:last-child::before{display:none}
+.tl-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;font-weight:700;z-index:1}
+.tl-done{background:rgba(16,185,129,.2);color:var(--emerald);border:1.5px solid var(--emerald)}
+.tl-active{background:rgba(59,130,246,.2);color:var(--accent-light);border:1.5px solid var(--accent)}
+.tl-wait{background:rgba(255,255,255,.05);color:var(--text-muted);border:1.5px solid var(--border)}
+.tl-content{flex:1;padding-top:4px}
+.tl-title{font-size:13px;font-weight:600;color:var(--text-primary)}
+.tl-sub{font-size:11px;color:var(--text-muted);margin-top:2px}
+.app-card{
+  background:rgba(255,255,255,.03);
+  border:1px solid var(--border);
+  border-radius:var(--radius-lg);
+  padding:16px 18px;
+  margin-bottom:10px;
+  transition:var(--transition);
+  cursor:pointer;
+}
+.app-card:hover{background:rgba(59,130,246,.05);border-color:var(--accent)}
+.app-card-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.app-card-name{font-size:14px;font-weight:600;color:var(--text-primary);flex:1}
+.app-card-meta{font-size:12px;color:var(--text-muted)}
+.app-card-actions{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle)}
+
+/* ════════════════════════════════════════
+   PLANNING DASHBOARD
+════════════════════════════════════════ */
+.planning-layout{display:flex;flex:1;overflow:hidden}
+.planning-map-pane{flex:1;position:relative}
+#planning-map{width:100%;height:100%}
+.planning-panel{
+  width:340px;flex-shrink:0;
+  background:var(--bg-surface);
+  border-left:1px solid var(--border);
+  overflow-y:auto;
+  padding:16px;
+}
+.capacity-bar-wrap{margin-bottom:14px}
+.cap-label{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:12px}
+.cap-name{color:var(--text-secondary);font-weight:500}
+.cap-pct{color:var(--text-muted);font-family:var(--mono);font-size:11px}
+.cap-track{height:7px;background:rgba(255,255,255,.07);border-radius:var(--radius-pill);overflow:hidden}
+.cap-fill{height:100%;border-radius:var(--radius-pill);transition:width .8s cubic-bezier(.4,0,.2,1)}
+.layer-item{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;border-radius:var(--radius);
+  background:rgba(255,255,255,.03);border:1px solid var(--border-subtle);
+  margin-bottom:8px;cursor:pointer;transition:var(--transition);
+}
+.layer-item:hover{background:rgba(59,130,246,.06)}
+.toggle{
+  width:36px;height:20px;border-radius:var(--radius-pill);
+  background:var(--text-muted);border:none;cursor:pointer;
+  position:relative;transition:var(--transition);
+}
+.toggle.on{background:var(--accent)}
+.toggle::after{
+  content:'';position:absolute;
+  top:2px;left:2px;width:16px;height:16px;
+  border-radius:50%;background:white;
+  transition:var(--transition);
+  box-shadow:0 1px 4px rgba(0,0,0,.3);
+}
+.toggle.on::after{transform:translateX(16px)}
+
+/* ════════════════════════════════════════
+   SETTINGS
+════════════════════════════════════════ */
+.settings-grid{display:grid;grid-template-columns:240px 1fr;gap:20px}
+.settings-nav .settings-nav-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;border-radius:var(--radius);
+  cursor:pointer;color:var(--text-secondary);
+  font-size:13px;font-weight:500;transition:var(--transition);margin-bottom:2px;
+}
+.settings-nav .settings-nav-item:hover{background:rgba(255,255,255,.04);color:var(--text-primary)}
+.settings-nav .settings-nav-item.active{background:rgba(59,130,246,.1);color:var(--accent-light)}
+.settings-section{margin-bottom:24px}
+.settings-section-title{font-size:13px;font-weight:700;color:var(--text-primary);margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--border-subtle)}
+.setting-row:last-child{border-bottom:none}
+.setting-info .setting-name{font-size:13px;color:var(--text-primary);font-weight:500}
+.setting-info .setting-desc{font-size:12px;color:var(--text-muted);margin-top:3px}
+.field-input-dark{
+  padding:9px 13px;background:rgba(255,255,255,.04);
+  border:1px solid var(--border);border-radius:var(--radius);
+  color:var(--text-primary);font-size:13px;outline:none;
+  transition:var(--transition);width:100%;margin-bottom:12px;
+}
+.field-input-dark:focus{border-color:var(--accent);background:rgba(59,130,246,.05)}
+.field-label-dark{font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;display:block;font-family:var(--mono)}
+
+/* ════════════════════════════════════════
+   BAR CHART (CSS)
+════════════════════════════════════════ */
+.bar-chart{display:flex;align-items:flex-end;gap:8px;height:100px;padding:0 4px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+.bar{border-radius:3px 3px 0 0;width:100%;background:rgba(59,130,246,.4);transition:height .8s cubic-bezier(.4,0,.2,1);min-width:8px;cursor:pointer;position:relative}
+.bar:hover{background:var(--accent)}
+.bar-label{font-size:10px;color:var(--text-muted);font-family:var(--mono);white-space:nowrap}
+.donut-wrap{display:flex;align-items:center;gap:16px}
+.donut-legend{display:flex;flex-direction:column;gap:8px}
+.donut-legend-row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary)}
+.donut-legend-dot{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+
+/* ════════════════════════════════════════
+   LEAFLET OVERRIDES
+════════════════════════════════════════ */
+.leaflet-container{background:#0f1629!important;font-family:var(--font)!important}
+.leaflet-tile{filter:brightness(.75) saturate(.6) hue-rotate(200deg)}
+.leaflet-control-zoom{
+  background:var(--bg-glass)!important;
+  border:1px solid var(--border)!important;
+  backdrop-filter:blur(10px);
+  border-radius:var(--radius)!important;
+  box-shadow:var(--shadow)!important;
+}
+.leaflet-control-zoom a{
+  background:transparent!important;
+  color:var(--text-secondary)!important;
+  border-bottom:1px solid var(--border)!important;
+  width:30px!important;height:30px!important;
+  line-height:30px!important;font-size:16px!important;
+  transition:var(--transition)!important;
+}
+.leaflet-control-zoom a:last-child{border-bottom:none!important}
+.leaflet-control-zoom a:hover{background:rgba(59,130,246,.12)!important;color:var(--accent-light)!important}
+.leaflet-popup-content-wrapper{
+  background:var(--bg-glass)!important;
+  border:1px solid var(--border)!important;
+  backdrop-filter:blur(16px)!important;
+  border-radius:var(--radius-lg)!important;
+  box-shadow:var(--shadow-lg)!important;
+  color:var(--text-primary)!important;
+  padding:0!important;
+}
+.leaflet-popup-content{margin:14px 16px!important;color:var(--text-secondary)!important;font-family:var(--font)!important;font-size:13px!important}
+.leaflet-popup-tip{background:var(--bg-glass)!important}
+.leaflet-popup-close-button{color:var(--text-muted)!important;right:10px!important;top:10px!important}
+.leaflet-attribution-flag{display:none!important}
+.leaflet-control-attribution{background:rgba(0,0,0,.4)!important;color:var(--text-muted)!important;font-size:10px!important;border-radius:4px!important}
+
+/* ════════════════════════════════════════
+   PAGE HEADER
+════════════════════════════════════════ */
+.page-hdr{margin-bottom:22px;display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.page-title{font-size:20px;font-weight:700;color:var(--text-primary);letter-spacing:-.4px}
+.page-sub{font-size:13px;color:var(--text-muted);margin-top:3px}
+.page-actions{display:flex;gap:8px;align-items:center}
+
+/* Scrollbar thin for columbarium */
+.col-panel-scroll::-webkit-scrollbar{width:4px}
+
+/* ════════════════════════════════════════
+   MISC
+════════════════════════════════════════ */
+.divider{height:1px;background:var(--border);margin:16px 0}
+.empty{text-align:center;padding:48px 24px;color:var(--text-muted)}
+.empty-icon{font-size:40px;opacity:.4;margin-bottom:10px}
+.empty-text{font-size:14px;color:var(--text-secondary);margin-bottom:4px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.gap-1{gap:4px!important}
+.mb-0{margin-bottom:0}
+.txt-mono{font-family:var(--mono)}
+.txt-sm{font-size:12px}
+.txt-xs{font-size:11px}
+.txt-muted{color:var(--text-muted)}
+.txt-secondary{color:var(--text-secondary)}
+.txt-primary{color:var(--text-primary)}
+.txt-accent{color:var(--accent-light)}
+.fw-600{font-weight:600}
+.fw-700{font-weight:700}
+.d-flex{display:flex}
+.align-center{align-items:center}
+.gap-8{gap:8px}
+.gap-12{gap:12px}
+.mt-auto{margin-top:auto}
+.w-full{width:100%}
+
+/* PWA banner */
+.pwa-snack{
+  position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+  background:var(--bg-elevated);border:1px solid var(--border);
+  border-radius:var(--radius-pill);padding:10px 20px;
+  display:flex;align-items:center;gap:12px;
+  box-shadow:var(--shadow-lg);z-index:9999;
+  animation:snackIn .3s cubic-bezier(.34,1.56,.64,1);
+  font-size:13px;color:var(--text-secondary);cursor:pointer;
+}
+@keyframes snackIn{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+.pwa-snack span{color:var(--accent-light);font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════
+  AUTH SCREEN
+═══════════════════════════════ -->
+<div class="screen" id="screen-auth">
+  <div class="auth-bg"></div>
+  <div class="auth-grid"></div>
+  <div class="auth-card" id="auth-card">
+    <div class="auth-brand">
+      <div class="auth-brand-icon">
+        <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">GraveTrak</div>
+        <div class="brand-sub">Gov. Cemetery GIS · v2.0</div>
+      </div>
+    </div>
+    <div id="auth-login-form">
+      <button class="btn btn-ghost btn-sm" onclick="showLanding()" style="position:absolute;top:20px;left:20px;">← Back</button>
+      <div class="auth-heading">Sign in to your account</div>
+      <div class="auth-sub">Access the cemetery management system</div>
+      <div class="field"><label class="field-label">Email Address</label><input class="field-input" type="email" value="admin@lgu.gov.ph" placeholder="you@lgu.gov.ph"></div>
+      <div class="field"><label class="field-label">Password</label><input class="field-input" type="password" value="••••••••" placeholder="••••••••"></div>
+      <div class="field-row">
+        <label class="field-check"><input type="checkbox" checked> Keep me signed in</label>
+        <a href="#" class="link" style="font-size:13px">Forgot password?</a>
+      </div>
+      <button class="btn-auth" onclick="validateAndLogin('user')">Sign In</button>
+      <div class="auth-switch">New user? <span class="link" onclick="toggleRegister()">Create account</span></div>
+    </div>
+    <div id="auth-register-form" style="display:none">
+      <button class="btn btn-ghost btn-sm" onclick="toggleRegister()" style="position:absolute;top:20px;left:20px;">← Back to Login</button>
+      <div class="auth-heading">Create Account</div>
+      <div class="auth-sub">Register for public access</div>
+      <div class="grid-2"><div class="field"><label class="field-label">First Name</label><input class="field-input" placeholder="Juan"></div><div class="field"><label class="field-label">Last Name</label><input class="field-input" placeholder="Cruz"></div></div>
+      <div class="field"><label class="field-label">Email</label><input class="field-input" type="email" placeholder="juan@email.com"></div>
+      <div class="field"><label class="field-label">Password</label><input class="field-input" type="password" placeholder="Min. 8 characters"></div>
+      <div class="field"><label class="field-label">Confirm Password</label><input class="field-input" type="password" placeholder="Re-enter password"></div>
+      <button class="btn-auth" onclick="validateAndLogin('user')">Create Account</button>
+      <div class="auth-switch">Already have an account? <span class="link" onclick="toggleRegister()">Sign in</span></div>
+    </div>
+    <div class="demo-section">
+      <div class="demo-tag">Quick Demo Access</div>
+      <div class="demo-grid">
+        <button class="demo-role-btn" onclick="loginAs('user')"><span class="role-dot" style="background:var(--accent)"></span>Public User</button>
+        <button class="demo-role-btn" onclick="loginAs('admin')"><span class="role-dot" style="background:var(--amber)"></span>City Admin</button>
+        <button class="demo-role-btn" onclick="loginAs('mayor')"><span class="role-dot" style="background:var(--violet)"></span>Mayor's Office</button>
+        <button class="demo-role-btn" onclick="loginAs('planning')"><span class="role-dot" style="background:var(--emerald)"></span>City Planning</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="screen active" id="screen-public">
+  <!-- Landing Top Bar -->
+  <div class="landing-topbar">
+    <div class="topbar-left">
+      <!-- Empty for balance -->
+    </div>
+    <div class="topbar-center">
+      <div class="search-container">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" placeholder="Search cemeteries, graves, or locations…" id="landing-search">
+      </div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary" onclick="showAuth()">Login</button>
+    </div>
+  </div>
+
+  <!-- Hamburger menu -->
+  <div class="map-fab hamburger-fab" onclick="togglePubSidebar()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <line x1="3" y1="12" x2="21" y2="12"/>
+      <line x1="3" y1="6" x2="21" y2="6"/>
+      <line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </div>
+
+  <div id="public-map"></div>
+
+  <!-- Zoom controls -->
+  <div class="map-fab zoom-fab">
+    <button class="zoom-btn" onclick="pubMapZoom(1)">+</button>
+    <button class="zoom-btn" onclick="pubMapZoom(-1)">−</button>
+  </div>
+
+  <!-- Pub Sidebar -->
+  <div class="pub-sidebar" id="pub-sidebar">
+    <div class="pub-sidebar-head">
+      <div class="pub-sidebar-brand">
+        <div class="topbar-icon" style="width:28px;height:28px;border-radius:7px"><svg viewBox="0 0 24 24"><path fill="white" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg></div>
+        <span style="font-size:15px;font-weight:700;color:var(--text-primary)">GraveTrak</span>
+      </div>
+      <div class="close-sidebar" onclick="togglePubSidebar()">✕</div>
+    </div>
+    <div style="padding:8px 8px">
+      <div class="pub-nav-item active"><span class="pub-nav-ico">�</span>Cemetery Overview</div>
+      <div class="pub-nav-item" onclick="switchPubPanel('search')"><span class="pub-nav-ico">🔎</span>Search Results / Filters</div>
+      <div class="pub-nav-item" onclick="switchPubPanel('layers')"><span class="pub-nav-ico">🧭</span>Map Layers</div>
+      <div class="pub-nav-item" onclick="switchPubPanel('stats')"><span class="pub-nav-ico">📊</span>Public Statistics</div>
+      <div class="pub-nav-item" onclick="switchPubPanel('about')"><span class="pub-nav-ico">ℹ️</span>About GraveTrak</div>
+    </div>
+    <div class="pub-sidebar-footer">
+      <div class="d-flex align-center gap-8 mb-0">
+        <div class="avatar">GT</div>
+        <div><div style="font-size:13px;font-weight:600;color:var(--text-primary)">GraveTrak</div><div style="font-size:11px;color:var(--text-muted)">Public Access</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grave Info Panel -->
+  <div class="grave-panel" id="grave-panel">
+    <div class="gp-header">
+      <div><div class="gp-id" id="gp-id">A-001</div><div class="gp-name" id="gp-name">Maria Santos</div></div>
+      <button class="gp-close" onclick="closeGravePanel()">✕</button>
+    </div>
+    <div class="gp-body">
+      <div class="gp-row"><span class="gp-label">Status</span><span class="gp-val" id="gp-status"></span></div>
+      <div class="gp-row"><span class="gp-label">Dates</span><span class="gp-val" id="gp-dates"></span></div>
+      <div class="gp-row"><span class="gp-label">Location</span><span class="gp-val" id="gp-loc"></span></div>
+      <div class="gp-row"><span class="gp-label">Plot Type</span><span class="gp-val">Standard (2 × 1 m)</span></div>
+    </div>
+    <div class="gp-footer" id="gp-actions"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+  APP SHELL (admin/mayor/planning)
+═══════════════════════════════ -->
+<div class="screen" id="screen-app">
+  <!-- TOPBAR -->
+  <div class="app-topbar">
+    <div class="topbar-brand">
+      <div class="topbar-icon"><svg viewBox="0 0 24 24"><path fill="white" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg></div>
+      <span class="topbar-name">GraveTrak</span>
+    </div>
+    <div class="topbar-search">
+      <div class="topbar-search-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></div>
+      <input type="text" placeholder="Search graves, records, applications…">
+    </div>
+    <div class="topbar-actions">
+      <div class="topbar-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><div class="notif-dot"></div></div>
+      <span class="role-badge" id="rb-chip">Admin</span>
+      <div class="avatar" id="topbar-avatar">CA</div>
+    </div>
+  </div>
+
+  <div class="app-body">
+    <!-- SIDEBAR -->
+    <div class="sidebar" id="app-sidebar">
+      <div class="sidebar-scroll" id="app-sidebar-nav"></div>
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <div class="avatar" style="width:28px;height:28px;font-size:11px" id="sb-avatar">CA</div>
+          <div class="su-info" id="sb-user-info">
+            <div class="su-name" id="sb-name">City Admin</div>
+            <div class="su-role" id="sb-role">Cemetery Admin Office</div>
+          </div>
+          <button class="btn-icon" style="margin-left:auto;flex-shrink:0" onclick="logout()" title="Sign out">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN PANELS -->
+    <div class="main" id="main-panels">
+
+      <!-- ── ADMIN MAP (graves) ── -->
+      <div class="panel" id="panel-admin-map">
+        <div style="flex:1;position:relative;overflow:hidden">
+          <div id="admin-map"></div>
+          <div class="map-fab" style="top:12px;right:12px;padding:12px 14px;min-width:200px">
+            <div class="legend-title">Grave Status</div>
+            <div class="legend-row"><div class="legend-dot" style="background:var(--emerald)"></div>Available<strong style="margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text-primary)">142</strong></div>
+            <div class="legend-row"><div class="legend-dot" style="background:var(--red)"></div>Occupied<strong style="margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text-primary)">318</strong></div>
+            <div class="legend-row"><div class="legend-dot" style="background:var(--amber)"></div>Reserved<strong style="margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text-primary)">26</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── COLUMBARIUM ── -->
+      <div class="panel" id="panel-columbarium">
+        <div class="scroll-panel">
+          <div class="page-hdr">
+            <div><div class="page-title">Columbarium Management</div><div class="page-sub">Manage columbarium slots and assignments</div></div>
+            <div class="page-actions"><button class="btn btn-primary">+ Add Columbarium</button></div>
+          </div>
+          <div style="margin-bottom:20px">
+            <input type="text" id="col-search" placeholder="Search by name or slot..." style="width:100%;padding:10px 14px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-primary);font-size:14px;outline:none;">
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:20px">
+            <span class="filter-chip on" onclick="this.classList.toggle('on')">All</span>
+            <span class="filter-chip" onclick="this.classList.toggle('on')">Available</span>
+            <span class="filter-chip" onclick="this.classList.toggle('on')">Occupied</span>
+          </div>
+          <div class="col-grid" id="col-grid"></div>
+        </div>
+      </div>
+
+      <!-- ── ADMIN GRAVES TABLE ── -->
+      <div class="panel" id="panel-graves">
+        <div class="scroll-panel">
+          <div class="page-hdr">
+            <div><div class="page-title">Grave Records</div><div class="page-sub">Manage all plot assignments and burial records</div></div>
+            <div class="page-actions"><button class="btn btn-primary">+ New Record</button></div>
+          </div>
+          <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr)">
+            <div class="kpi-card" style="--kpi-color:var(--emerald)"><div class="kpi-icon">🟩</div><div class="kpi-val">142</div><div class="kpi-label">Available</div><div class="kpi-trend trend-up">↑ 8 this month</div></div>
+            <div class="kpi-card" style="--kpi-color:var(--red)"><div class="kpi-icon">🟥</div><div class="kpi-val">318</div><div class="kpi-label">Occupied</div><div class="kpi-trend trend-down">↑ 12 this month</div></div>
+            <div class="kpi-card" style="--kpi-color:var(--amber)"><div class="kpi-icon">🟨</div><div class="kpi-val">26</div><div class="kpi-label">Reserved</div><div class="kpi-trend txt-muted">No change</div></div>
+            <div class="kpi-card" style="--kpi-color:var(--accent)"><div class="kpi-icon">📊</div><div class="kpi-val">486</div><div class="kpi-label">Total Plots</div><div class="kpi-trend txt-muted">8 sections</div></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div><div class="card-title">Plot Registry</div></div>
+              <div class="d-flex gap-8">
+                <select style="padding:7px 11px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-secondary);font-size:12px;font-family:var(--font)"><option>All Sections</option><option>Section A</option><option>Section B</option></select>
+                <select style="padding:7px 11px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-secondary);font-size:12px;font-family:var(--font)"><option>All Statuses</option><option>Occupied</option><option>Available</option><option>Reserved</option></select>
+              </div>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="data-table">
+                <thead><tr><th>Grave ID</th><th>Deceased</th><th>Section</th><th>Date of Burial</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono-id">A-001</td><td class="fw-600 txt-primary">Maria Santos</td><td>Section A, Row 1</td><td>Mar 14, 2021</td><td><span class="badge badge-red">Occupied</span></td><td><div class="d-flex gap-8"><button class="btn btn-xs btn-ghost">Edit</button><button class="btn btn-xs btn-ghost">View</button></div></td></tr>
+                  <tr><td class="mono-id">A-002</td><td class="fw-600 txt-primary">Jose Reyes</td><td>Section A, Row 1</td><td>Aug 22, 2019</td><td><span class="badge badge-red">Occupied</span></td><td><div class="d-flex gap-8"><button class="btn btn-xs btn-ghost">Edit</button></div></td></tr>
+                  <tr><td class="mono-id">A-003</td><td class="txt-muted">— Unoccupied —</td><td>Section A, Row 1</td><td>—</td><td><span class="badge badge-green">Available</span></td><td><div class="d-flex gap-8"><button class="btn btn-xs btn-primary">Assign</button></div></td></tr>
+                  <tr><td class="mono-id">A-005</td><td class="txt-muted">— Pending Application —</td><td>Section A, Row 2</td><td>—</td><td><span class="badge badge-amber">Reserved</span></td><td><div class="d-flex gap-8"><button class="btn btn-xs btn-ghost">View</button></div></td></tr>
+                  <tr><td class="mono-id">B-001</td><td class="fw-600 txt-primary">Antonio Bautista</td><td>Section B, Row 1</td><td>Jun 5, 2019</td><td><span class="badge badge-red">Occupied</span></td><td><div class="d-flex gap-8"><button class="btn btn-xs btn-ghost">Edit</button></div></td></tr>
+                  <tr><td class="mono-id">D-001</td><td class="fw-600 txt-primary">Nena Ocampo</td><td>Section D, Row 1</td><td>Jan 8, 2023</td><td><span class="badge badge-red">Occupied</span></td><td><div class="d-flex gap-8"><button class="btn btn-xs btn-ghost">Edit</button></div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── ADMIN APPROVALS ── -->
+      <div class="panel" id="panel-approvals">
+        <div class="scroll-panel">
+          <div class="page-hdr">
+            <div><div class="page-title">Burial Approvals</div><div class="page-sub">Review and process submitted burial applications</div></div>
+          </div>
+          <div class="grid-2" style="margin-bottom:16px">
+            <div class="app-card"><div class="app-card-top"><span class="mono-id txt-xs">BUR-2024-0118</span><span class="badge badge-blue">For Review</span></div><div class="app-card-name">Dela Cruz Family</div><div class="app-card-meta">For: Roberto Dela Cruz (1952–2024) · Submitted Nov 30, 2024</div><div class="app-card-actions"><button class="btn btn-sm btn-success">✓ Approve</button><button class="btn btn-sm btn-danger">✗ Reject</button><button class="btn btn-sm btn-ghost">Review</button></div></div>
+            <div class="app-card"><div class="app-card-top"><span class="mono-id txt-xs">BUR-2024-0119</span><span class="badge badge-violet">Compliance</span></div><div class="app-card-name">Santos Family</div><div class="app-card-meta">For: Lucia Santos (1940–2024) · Submitted Dec 1, 2024</div><div class="app-card-actions"><button class="btn btn-sm btn-success">✓ Approve</button><button class="btn btn-sm btn-danger">✗ Reject</button><button class="btn btn-sm btn-ghost">Review</button></div></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div class="card-title">Conflict & Error Monitor</div><span class="badge badge-red">2 active</span></div>
+            <table class="data-table">
+              <thead><tr><th>Issue Type</th><th>Plot</th><th>Detected</th><th>Severity</th><th></th></tr></thead>
+              <tbody>
+                <tr><td>Duplicate assignment attempt</td><td class="mono-id">A-003</td><td>Dec 1, 2024</td><td><span class="badge badge-red">Critical</span></td><td><button class="btn btn-xs btn-ghost">Resolve</button></td></tr>
+                <tr><td>Spacing policy violation</td><td class="mono-id">C-007</td><td>Nov 29, 2024</td><td><span class="badge badge-amber">Warning</span></td><td><button class="btn btn-xs btn-ghost">Resolve</button></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── MAYOR DASHBOARD ── -->
+      <div class="panel" id="panel-mayor-dash">
+        <div class="scroll-panel">
+          <div class="page-hdr">
+            <div><div class="page-title">Executive Dashboard</div><div class="page-sub">City Mayor's Office — Cemetery Management Overview</div></div>
+            <div class="page-actions"><span style="font-size:12px;color:var(--text-muted)">December 2, 2024</span></div>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-card" style="--kpi-color:var(--accent)"><div class="kpi-icon">⚰️</div><div class="kpi-val">356</div><div class="kpi-label">Total Burials</div><div class="kpi-trend trend-up">↑ 38 this year</div></div>
+            <div class="kpi-card" style="--kpi-color:var(--emerald)"><div class="kpi-icon">🟩</div><div class="kpi-val">142</div><div class="kpi-label">Available Plots</div><div class="kpi-trend txt-muted">29% capacity</div></div>
+            <div class="kpi-card" style="--kpi-color:var(--red)"><div class="kpi-icon">📈</div><div class="kpi-val">71%</div><div class="kpi-label">Occupancy Rate</div><div class="kpi-trend trend-down">↑ 4% vs last year</div></div>
+            <div class="kpi-card" style="--kpi-color:var(--amber)"><div class="kpi-icon">⏳</div><div class="kpi-val">4</div><div class="kpi-label">Pending Reviews</div><div class="kpi-trend trend-down">↑ 2 this week</div></div>
+          </div>
+          <div class="mayor-grid">
+            <div class="card">
+              <div class="card-head"><div class="card-title">Monthly Burial Trend</div><span class="badge badge-blue">2024</span></div>
+              <div class="card-body">
+                <div class="bar-chart" id="burial-chart"></div>
+                <div style="display:flex;justify-content:space-between;margin-top:8px">
+                  <span class="txt-xs txt-muted">Jan</span><span class="txt-xs txt-muted">Feb</span><span class="txt-xs txt-muted">Mar</span><span class="txt-xs txt-muted">Apr</span><span class="txt-xs txt-muted">May</span><span class="txt-xs txt-muted">Jun</span><span class="txt-xs txt-muted">Jul</span><span class="txt-xs txt-muted">Aug</span><span class="txt-xs txt-muted">Sep</span><span class="txt-xs txt-muted">Oct</span><span class="txt-xs txt-muted">Nov</span><span class="txt-xs txt-muted">Dec</span>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><div class="card-title">Plot Distribution</div></div>
+              <div class="card-body">
+                <div class="donut-wrap">
+                  <svg width="90" height="90" viewBox="0 0 36 36" style="flex-shrink:0">
+                    <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--border)" stroke-width="3.8"/>
+                    <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--red)" stroke-width="3.8" stroke-dasharray="65.4 34.6" stroke-dashoffset="25" transform="rotate(-90 18 18)"/>
+                    <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--emerald)" stroke-width="3.8" stroke-dasharray="29.2 70.8" stroke-dashoffset="-40.4" transform="rotate(-90 18 18)"/>
+                    <circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--amber)" stroke-width="3.8" stroke-dasharray="5.4 94.6" stroke-dashoffset="-69.6" transform="rotate(-90 18 18)"/>
+                  </svg>
+                  <div class="donut-legend">
+                    <div class="donut-legend-row"><div class="donut-legend-dot" style="background:var(--red)"></div>Occupied <strong style="margin-left:6px;color:var(--text-primary);font-family:var(--mono)">318</strong></div>
+                    <div class="donut-legend-row"><div class="donut-legend-dot" style="background:var(--emerald)"></div>Available <strong style="margin-left:6px;color:var(--text-primary);font-family:var(--mono)">142</strong></div>
+                    <div class="donut-legend-row"><div class="donut-legend-dot" style="background:var(--amber)"></div>Reserved <strong style="margin-left:6px;color:var(--text-primary);font-family:var(--mono)">26</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><div class="card-title">Pending Applications</div><span class="badge badge-amber">4 for action</span></div>
+              <div class="card-body" style="padding:12px">
+                <div class="app-card"><div class="app-card-top"><span class="mono-id txt-xs">BUR-2024-0118</span><span class="badge badge-blue">Review</span></div><div class="app-card-name">Roberto Dela Cruz</div><div class="app-card-meta">Applicant: Marta Dela Cruz · Nov 30, 2024</div><div class="app-card-actions"><button class="btn btn-sm btn-success">✓ Approve</button><button class="btn btn-sm btn-danger">✗ Disapprove</button><button class="btn btn-sm btn-ghost">Schedule Interview</button></div></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><div class="card-title">Application Timeline</div><span class="mono-id txt-xs">BUR-2024-0118</span></div>
+              <div class="card-body">
+                <ul class="timeline">
+                  <li class="tl-item"><div class="tl-dot tl-done">✓</div><div class="tl-content"><div class="tl-title">Submitted</div><div class="tl-sub">Nov 30 · 09:12 AM</div></div></li>
+                  <li class="tl-item"><div class="tl-dot tl-done">✓</div><div class="tl-content"><div class="tl-title">Completeness Check</div><div class="tl-sub">Nov 30 · 02:45 PM</div></div></li>
+                  <li class="tl-item"><div class="tl-dot tl-active">→</div><div class="tl-content"><div class="tl-title">Compliance Review</div><div class="tl-sub">Dec 1 · In progress</div></div></li>
+                  <li class="tl-item"><div class="tl-dot tl-wait">4</div><div class="tl-content"><div class="tl-title">Interview Scheduling</div><div class="tl-sub">Pending</div></div></li>
+                  <li class="tl-item"><div class="tl-dot tl-wait">5</div><div class="tl-content"><div class="tl-title">Mayor's Approval</div><div class="tl-sub">Pending</div></div></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PLANNING DASHBOARD ── -->
+      <div class="panel" id="panel-planning">
+        <div class="planning-layout">
+          <div class="planning-map-pane">
+            <div id="planning-map"></div>
+            <div class="map-fab" style="top:12px;left:12px;padding:12px 14px;">
+              <div class="legend-title">Planning Tools</div>
+              <div style="display:flex;flex-direction:column;gap:7px">
+                <button class="btn btn-sm btn-ghost" onclick="alert('Draw zone tool activated')">✏ Draw Zone</button>
+                <button class="btn btn-sm btn-ghost" onclick="alert('Measure tool activated')">📏 Measure</button>
+                <button class="btn btn-sm btn-ghost" onclick="alert('Export map')">⬇ Export</button>
+              </div>
+            </div>
+          </div>
+          <div class="planning-panel">
+            <div style="margin-bottom:18px">
+              <div style="font-size:15px;font-weight:700;color:var(--text-primary);margin-bottom:3px">Spatial Analytics</div>
+              <div class="txt-xs txt-muted">Cemetery zone management & capacity</div>
+            </div>
+            <div class="kpi-grid" style="grid-template-columns:1fr 1fr;margin-bottom:18px">
+              <div class="kpi-card" style="--kpi-color:var(--red);padding:14px"><div class="kpi-val" style="font-size:22px">71%</div><div class="kpi-label">Capacity Used</div></div>
+              <div class="kpi-card" style="--kpi-color:var(--emerald);padding:14px"><div class="kpi-val" style="font-size:22px">2.4y</div><div class="kpi-label">Est. Remaining</div></div>
+            </div>
+            <div class="settings-section">
+              <div class="settings-section-title">Section Capacity</div>
+              <div id="cap-bars"></div>
+            </div>
+            <div class="settings-section">
+              <div class="settings-section-title">Overlay Layers</div>
+              <div class="layer-item"><span class="txt-sm txt-secondary">Plot occupancy</span><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+              <div class="layer-item"><span class="txt-sm txt-secondary">Section boundaries</span><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+              <div class="layer-item"><span class="txt-sm txt-secondary">Flood risk zones</span><button class="toggle" onclick="this.classList.toggle('on')"></button></div>
+              <div class="layer-item"><span class="txt-sm txt-secondary">Expansion areas</span><button class="toggle" onclick="this.classList.toggle('on')"></button></div>
+              <div class="layer-item"><span class="txt-sm txt-secondary">Drainage lines</span><button class="toggle" onclick="this.classList.toggle('on')"></button></div>
+            </div>
+            <div class="card" style="background:rgba(245,158,11,.08);border-color:rgba(245,158,11,.25)">
+              <div class="card-body" style="padding:14px">
+                <div style="font-size:12px;font-weight:700;color:var(--amber);margin-bottom:6px">⚠ Expansion Alert</div>
+                <div class="txt-sm txt-secondary">Section A is at 92% capacity. North expansion zone approved — est. 120 new plots.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── SETTINGS ── -->
+      <div class="panel" id="panel-settings">
+        <div class="scroll-panel">
+          <div class="page-hdr">
+            <div><div class="page-title">Settings</div><div class="page-sub">Account, system, and notification preferences</div></div>
+          </div>
+          <div class="settings-grid">
+            <div class="card settings-nav">
+              <div class="card-body" style="padding:10px">
+                <div class="settings-nav-item active">👤 Account</div>
+                <div class="settings-nav-item">🔔 Notifications</div>
+                <div class="settings-nav-item">🗺 Map Preferences</div>
+                <div class="settings-nav-item">🔒 Security</div>
+                <div class="settings-nav-item" onclick="logout()">↪ Sign Out</div>
+              </div>
+            </div>
+            <div>
+              <div class="card">
+                <div class="card-head"><div class="card-title">Account Information</div></div>
+                <div class="card-body">
+                  <div class="grid-2">
+                    <div><label class="field-label-dark">First Name</label><input class="field-input-dark" value="Carlos"></div>
+                    <div><label class="field-label-dark">Last Name</label><input class="field-input-dark" value="Admin"></div>
+                  </div>
+                  <label class="field-label-dark">Email</label><input class="field-input-dark" value="admin@lgu.gov.ph">
+                  <label class="field-label-dark">Office / Department</label><input class="field-input-dark" value="Cemetery Management Office">
+                  <button class="btn btn-primary btn-sm">Save Changes</button>
+                </div>
+              </div>
+              <div class="card" style="margin-top:14px">
+                <div class="card-head"><div class="card-title">Preferences</div></div>
+                <div class="card-body">
+                  <div class="setting-row"><div class="setting-info"><div class="setting-name">Email notifications</div><div class="setting-desc">Receive alerts for new applications</div></div><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+                  <div class="setting-row"><div class="setting-info"><div class="setting-name">Offline map cache</div><div class="setting-desc">Cache map tiles for offline access</div></div><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+                  <div class="setting-row"><div class="setting-info"><div class="setting-name">Dark mode</div><div class="setting-desc">System default dark theme</div></div><button class="toggle on" onclick="this.classList.toggle('on')"></button></div>
+                  <div class="setting-row"><div class="setting-info"><div class="setting-name">Show map tooltips</div><div class="setting-desc">Hover to preview grave info</div></div><button class="toggle" onclick="this.classList.toggle('on')"></button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /main-panels -->
+  </div><!-- /app-body -->
+</div><!-- /screen-app -->
+
+<!-- ════ COLUMBARIUM MODAL ════ -->
+<div class="modal-overlay" id="col-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="col-modal-title">Slot Detail</div>
+      <button class="modal-close" onclick="closeColModal()">✕</button>
+    </div>
+    <div class="modal-body" id="col-modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeColModal()">Close</button>
+      <button class="btn btn-primary" id="col-modal-action">Apply for Slot</button>
+    </div>
+  </div>
+</div>
+
+<!-- PWA snack -->
+<div class="pwa-snack" id="pwa-snack" onclick="this.remove()">📲 <span>Install GraveTrak</span> — Add to your device</div>
+
+  <script>
+/* ════════════════════════════════════════
+   DATA
+════════════════════════════════════════ */
+const CEMETERY_CENTER = [14.4793, 120.8978];
+
+const graveData = [
+  {id:'A-001',name:'Maria Santos',dates:'1945–2021',loc:'Sec A Row 1',status:'occupied',latlng:[14.4810,120.8962]},
+  {id:'A-002',name:'Jose Reyes',dates:'1932–2019',loc:'Sec A Row 1',status:'occupied',latlng:[14.4808,120.8965]},
+  {id:'A-003',name:'— Available —',dates:'—',loc:'Sec A Row 1',status:'available',latlng:[14.4806,120.8968]},
+  {id:'A-004',name:'Carmen Lopez',dates:'1950–2020',loc:'Sec A Row 2',status:'occupied',latlng:[14.4804,120.8961]},
+  {id:'A-005',name:'— Reserved —',dates:'Pending',loc:'Sec A Row 2',status:'reserved',latlng:[14.4802,120.8964]},
+  {id:'B-001',name:'Antonio Bautista',dates:'1937–2019',loc:'Sec B Row 1',status:'occupied',latlng:[14.4796,120.8970]},
+  {id:'B-002',name:'— Available —',dates:'—',loc:'Sec B Row 1',status:'available',latlng:[14.4794,120.8973]},
+  {id:'C-001',name:'Rosa Dela Cruz',dates:'1938–2022',loc:'Sec C Row 1',status:'occupied',latlng:[14.4785,120.8967]},
+  {id:'C-002',name:'— Available —',dates:'—',loc:'Sec C Row 2',status:'available',latlng:[14.4783,120.8970]},
+  {id:'D-001',name:'Nena Ocampo',dates:'1942–2023',loc:'Sec D Row 1',status:'occupied',latlng:[14.4779,120.8960]},
+];
+
+const colData = [
+  {id:'COL-A1',loc:[14.4810,120.8962],slots:[
+    {level:'T1',status:'occupied',name:'Maria Santos',dates:'1945–2021',rel:'Dela Cruz family',notes:''},
+    {level:'T2',status:'occupied',name:'Jose Santos',dates:'1938–2017',rel:'Dela Cruz family',notes:''},
+    {level:'T3',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T4',status:'reserved',name:null,dates:'Reserved 2024',rel:'Pending applicant',notes:''},
+    {level:'T5',status:'available',name:null,dates:null,rel:null,notes:''},
+  ]},
+  {id:'COL-A2',loc:[14.4806,120.8966],slots:[
+    {level:'T1',status:'occupied',name:'Carmen Lopez',dates:'1950–2020',rel:'Lopez family',notes:''},
+    {level:'T2',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T3',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T4',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T5',status:'occupied',name:'Pedro Lopez',dates:'1948–2019',rel:'Lopez family',notes:''},
+  ]},
+  {id:'COL-B1',loc:[14.4796,120.8972],slots:[
+    {level:'T1',status:'occupied',name:'Antonio Bautista',dates:'1937–2019',rel:'Bautista family',notes:''},
+    {level:'T2',status:'occupied',name:'Rosario Bautista',dates:'1940–2022',rel:'Bautista family',notes:''},
+    {level:'T3',status:'reserved',name:null,dates:'Reserved 2024',rel:'Pending',notes:''},
+    {level:'T4',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T5',status:'available',name:null,dates:null,rel:null,notes:''},
+  ]},
+  {id:'COL-B2',loc:[14.4793,120.8976],slots:[
+    {level:'T1',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T2',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T3',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T4',status:'reserved',name:null,dates:'Reserved Dec 2024',rel:'Pending',notes:''},
+    {level:'T5',status:'available',name:null,dates:null,rel:null,notes:''},
+  ]},
+  {id:'COL-C1',loc:[14.4785,120.8968],slots:[
+    {level:'T1',status:'occupied',name:'Rosa Dela Cruz',dates:'1938–2022',rel:'Dela Cruz family',notes:''},
+    {level:'T2',status:'occupied',name:'Manuel Garcia',dates:'1941–2017',rel:'Garcia family',notes:''},
+    {level:'T3',status:'occupied',name:'Lila Garcia',dates:'1944–2021',rel:'Garcia family',notes:''},
+    {level:'T4',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T5',status:'available',name:null,dates:null,rel:null,notes:''},
+  ]},
+  {id:'COL-D1',loc:[14.4779,120.8960],slots:[
+    {level:'T1',status:'occupied',name:'Nena Ocampo',dates:'1942–2023',rel:'Ocampo family',notes:''},
+    {level:'T2',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T3',status:'reserved',name:null,dates:'Reserved 2024',rel:'Pending',notes:''},
+    {level:'T4',status:'available',name:null,dates:null,rel:null,notes:''},
+    {level:'T5',status:'occupied',name:'Carlos Rivera',dates:'1935–2018',rel:'Rivera family',notes:''},
+  ]},
+];
+
+const navConfigs = {
+  admin:[
+    {id:'admin-map',label:'Cemetery Map',ico:'🗺',panel:'panel-admin-map'},
+    {id:'columbarium',label:'Columbarium',ico:'🏛',panel:'panel-columbarium'},
+    {id:'graves',label:'Grave Records',ico:'📋',panel:'panel-graves'},
+    {id:'approvals',label:'Approvals',ico:'✅',panel:'panel-approvals',badge:4},
+    {id:'settings',label:'Settings',ico:'⚙',panel:'panel-settings'},
+  ],
+  mayor:[
+    {id:'mayor-dash',label:'Executive Dashboard',ico:'📊',panel:'panel-mayor-dash'},
+    {id:'admin-map',label:'Cemetery Map',ico:'🗺',panel:'panel-admin-map'},
+    {id:'approvals',label:'Applications',ico:'📋',panel:'panel-approvals',badge:4},
+    {id:'settings',label:'Settings',ico:'⚙',panel:'panel-settings'},
+  ],
+  planning:[
+    {id:'planning',label:'Zoning & Analytics',ico:'🗺',panel:'panel-planning'},
+    {id:'graves',label:'Plot Records',ico:'📋',panel:'panel-graves'},
+    {id:'settings',label:'Settings',ico:'⚙',panel:'panel-settings'},
+  ],
+};
+
+const roleInfo = {
+  admin:{label:'City Admin',name:'Carlos Admin',role:'Cemetery Management Office',badge:'Admin',rb:'rb-admin',av:'CA'},
+  mayor:{label:"Mayor's Office",name:'Mayor M. Abad',role:'Office of the City Mayor',badge:'Mayor',rb:'rb-mayor',av:'MA'},
+  planning:{label:'City Planning',name:'City Planner',role:'City Planning & Development',badge:'Planning',rb:'rb-planning',av:'CP'},
+  user:{label:'Public User',name:'Juan dela Cruz',role:'Registered Public User',badge:'User',rb:'rb-user',av:'JD'},
+};
+
+/* ════════════════════════════════════════
+   MAPS
+════════════════════════════════════════ */
+let pubMap=null, adminMap=null, colMap=null, planningMap=null;
+let pubMarkers=[], adminMarkers=[], colMarkers=[];
+let mapsInit={pub:false,admin:false,col:false,planning:false};
+
+function makeIcon(status){
+  const colors={available:'#10b981',occupied:'#ef4444',reserved:'#f59e0b'};
+  const c=colors[status]||'#6b7280';
+  return L.divIcon({
+    className:'',
+    html:`<div style="width:18px;height:18px;border-radius:50%;background:${c};border:3px solid rgba(255,255,255,.35);box-shadow:0 0 10px ${c}88;transition:all .2s"></div>`,
+    iconSize:[18,18],iconAnchor:[9,9],popupAnchor:[0,-12]
+  });
+}
+
+function makeColIcon(selected){
+  return L.divIcon({
+    className:'',
+    html:`<div style="width:22px;height:22px;border-radius:5px;background:${selected?'#3b82f6':'#1e2848'};border:2px solid ${selected?'#60a5fa':'#1e2d50'};display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 0 10px ${selected?'rgba(59,130,246,.5)':'rgba(0,0,0,.4)'}">🏛</div>`,
+    iconSize:[22,22],iconAnchor:[11,11],popupAnchor:[0,-14]
+  });
+}
+
+function initPubMap(){
+  if(mapsInit.pub)return;
+
+  // Check if Leaflet is loaded
+  if(typeof L === 'undefined'){
+    console.log('Leaflet not loaded yet for public map, retrying in 200ms...');
+    setTimeout(initPubMap, 200);
+    return;
+  }
+
+  mapsInit.pub=true;
+  pubMap=L.map('public-map',{zoomControl:false,attributionControl:true}).setView(CEMETERY_CENTER,18);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM',maxZoom:20}).addTo(pubMap);
+  // Add sample markers
+  graveData.forEach(g=>{
+    const m=L.marker(g.latlng,{icon:makeIcon(g.status)}).addTo(pubMap);
+    m.on('click',()=>showGravePanel(g));
+    pubMarkers.push(m);
+  });
+  // Force resize after init
+  setTimeout(()=>{if(pubMap)pubMap.invalidateSize();},100);
+}
+
+function initAdminMap(){
+  if(mapsInit.admin)return;
+
+  // Check if Leaflet is loaded
+  if(typeof L === 'undefined'){
+    console.log('Leaflet not loaded yet for admin map, retrying in 200ms...');
+    setTimeout(initAdminMap, 200);
+    return;
+  }
+
+  mapsInit.admin=true;
+  adminMap=L.map('admin-map',{zoomControl:true,attributionControl:true}).setView(CEMETERY_CENTER,18);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM',maxZoom:20}).addTo(adminMap);
+  graveData.forEach(g=>{
+    const m=L.marker(g.latlng,{icon:makeIcon(g.status)}).addTo(adminMap);
+    m.bindPopup(`<strong style="color:var(--text-primary)">${g.name}</strong><br><span style="font-size:11px;font-family:var(--mono)">${g.id}</span><br><span>${g.loc}</span>`);
+    adminMarkers.push(m);
+  });
+}
+
+function initColMap(){
+  if(mapsInit.col)return;
+
+  // Check if Leaflet is loaded
+  if(typeof L === 'undefined'){
+    console.log('Leaflet not loaded yet for columbarium map, retrying in 200ms...');
+    setTimeout(initColMap, 200);
+    return;
+  }
+
+  mapsInit.col=true;
+  colMap=L.map('col-map',{zoomControl:true,attributionControl:true}).setView(CEMETERY_CENTER,18);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM',maxZoom:20}).addTo(colMap);
+  colData.forEach((c,i)=>{
+    const occ=c.slots.filter(s=>s.status==='occupied').length;
+    const m=L.marker(c.loc,{icon:makeColIcon(false)}).addTo(colMap);
+    m.bindPopup(`<strong style="color:var(--text-primary)">${c.id}</strong><br><span>${occ}/5 occupied</span>`);
+    m.on('click',()=>selectColumbarium(i));
+    colMarkers.push(m);
+  });
+}
+
+function initPlanningMap(){
+  if(mapsInit.planning)return;
+
+  // Check if Leaflet is loaded
+  if(typeof L === 'undefined'){
+    console.log('Leaflet not loaded yet for planning map, retrying in 200ms...');
+    setTimeout(initPlanningMap, 200);
+    return;
+  }
+
+  mapsInit.planning=true;
+  planningMap=L.map('planning-map',{zoomControl:true,attributionControl:true}).setView(CEMETERY_CENTER,18);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OSM',maxZoom:20}).addTo(planningMap);
+  // Zone overlay polygons
+  const zones=[
+    {pts:[[14.4814,120.8957],[14.4814,120.8972],[14.4800,120.8972],[14.4800,120.8957]],color:'#ef4444',label:'Section A (92%)'},
+    {pts:[[14.4800,120.8957],[14.4800,120.8972],[14.4788,120.8972],[14.4788,120.8957]],color:'#f59e0b',label:'Section B (78%)'},
+    {pts:[[14.4788,120.8957],[14.4788,120.8972],[14.4776,120.8972],[14.4776,120.8957]],color:'#10b981',label:'Section C (34%)'},
+    {pts:[[14.4814,120.8972],[14.4814,120.8985],[14.4800,120.8985],[14.4800,120.8972]],color:'#f59e0b',label:'Section D (65%)'},
+  ];
+  zones.forEach(z=>{
+    L.polygon(z.pts,{color:z.color,fillColor:z.color,fillOpacity:.18,weight:1.5,dashArray:'4 4'}).addTo(planningMap).bindPopup(`<strong style="color:var(--text-primary)">${z.label}</strong>`);
+  });
+  graveData.forEach(g=>{
+    L.circleMarker(g.latlng,{radius:4,color:g.status==='occupied'?'#ef4444':g.status==='reserved'?'#f59e0b':'#10b981',fillOpacity:.8,weight:1.5}).addTo(planningMap);
+  });
+}
+
+function pubMapZoom(d){if(pubMap){if(d>0)pubMap.zoomIn();else pubMap.zoomOut();}}
+
+/* ════════════════════════════════════════
+   COLUMBARIUM UI
+════════════════════════════════════════ */
+let selectedCol=-1;
+
+function buildColGrid(){
+  const grid=document.getElementById('col-grid');
+  if(!grid||grid.children.length>0)return;
+  const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
+  colData.forEach((col,ci)=>{
+    const el=document.createElement('div');
+    el.className='columbarium';
+    el.id='col-'+ci;
+    el.innerHTML=`
+      <div class="col-header">Column ${labels[ci]}</div>
+      <div class="col-slots">
+        ${col.slots.map((s,si)=>`
+          <div class="col-slot slot-${s.status === 'reserved' ? 'available' : s.status}" onclick="openColModal(${ci},${si})">${s.level}</div>
+        `).join('')}
+      </div>`;
+    grid.appendChild(el);
+  });
+}
+
+function selectColumbarium(ci){
+  selectedCol=ci;
+  document.querySelectorAll('.columbarium').forEach((el,i)=>el.classList.toggle('selected',i===ci));
+  colMarkers.forEach((m,i)=>m.setIcon(makeColIcon(i===ci)));
+  if(colMap&&colData[ci])colMap.flyTo(colData[ci].loc,20,{animate:true,duration:.8});
+}
+
+function openColModal(ci,si){
+  const col=colData[ci], slot=col.slots[si];
+  document.getElementById('col-modal-title').textContent=`${col.id} — Level ${slot.level}`;
+  const displayStatus = slot.status === 'reserved' ? 'available' : slot.status;
+  const statusColors={occupied:'badge-red',available:'badge-green',reserved:'badge-green'}; // treat reserved as available
+  document.getElementById('col-modal-body').innerHTML=`
+    <div class="detail-row"><div class="detail-label">Status</div><div class="detail-val"><span class="badge ${statusColors[slot.status]}">${displayStatus}</span></div></div>
+    <div class="detail-row"><div class="detail-label">Columbarium</div><div class="detail-val">${col.id}</div></div>
+    <div class="detail-row"><div class="detail-label">Level</div><div class="detail-val">${slot.level} (${si===0?'Top':si===4?'Bottom':'Middle'} tier)</div></div>
+    ${slot.name?`<div class="detail-row"><div class="detail-label">Interred</div><div class="detail-val fw-600 txt-primary">${slot.name}</div></div>`:''}
+    ${slot.dates?`<div class="detail-row"><div class="detail-label">Dates</div><div class="detail-val">${slot.dates}</div></div>`:''}
+    ${slot.rel?`<div class="detail-row"><div class="detail-label">Family</div><div class="detail-val">${slot.rel}</div></div>`:''}
+    <div class="detail-row"><div class="detail-label">Dimensions</div><div class="detail-val">0.5 m × 0.5 m × 0.6 m</div></div>`;
+  const btn=document.getElementById('col-modal-action');
+  if(slot.status==='available' || slot.status==='reserved'){btn.textContent='Apply for Slot';btn.style.display='';}
+  else if(slot.status==='occupied'){btn.textContent='View Certificate';btn.style.display='';}
+  else{btn.textContent='View Application';btn.style.display='';}
+  document.getElementById('col-modal').classList.add('open');
+}
+function filterColGrid(){
+  const query = this.value.toLowerCase();
+  const cols = document.querySelectorAll('.columbarium');
+  cols.forEach(col => {
+    const slots = col.querySelectorAll('.col-slot');
+    let visible = false;
+    slots.forEach(slot => {
+      const level = slot.textContent.toLowerCase();
+      if(level.includes(query)){
+        slot.style.display = '';
+        visible = true;
+      } else {
+        slot.style.display = 'none';
+      }
+    });
+    col.style.display = visible ? '' : 'none';
+  });
+}
+
+/* ════════════════════════════════════════
+   GRAVE PANEL (public)
+════════════════════════════════════════ */
+function showGravePanel(g){
+  document.getElementById('gp-id').textContent='Grave '+g.id;
+  document.getElementById('gp-name').textContent=g.name;
+  document.getElementById('gp-dates').textContent=g.dates;
+  document.getElementById('gp-loc').textContent=g.loc;
+  const statusBadge={available:'badge-green',occupied:'badge-red',reserved:'badge-amber'};
+  document.getElementById('gp-status').innerHTML=`<span class="badge ${statusBadge[g.status]}">${g.status}</span>`;
+  const actions=document.getElementById('gp-actions');
+  if(g.status==='available')actions.innerHTML=`<button class="btn btn-primary btn-sm">Apply for Plot</button><button class="btn btn-ghost btn-sm" onclick="closeGravePanel()">Close</button>`;
+  else actions.innerHTML=`<button class="btn btn-primary btn-sm" onclick="pubMap&&pubMap.flyTo([${g.latlng}],20)">Navigate</button><button class="btn btn-ghost btn-sm" onclick="closeGravePanel()">Close</button>`;
+  document.getElementById('grave-panel').classList.add('show');
+}
+function closeGravePanel(){document.getElementById('grave-panel').classList.remove('show');}
+
+/* ════════════════════════════════════════
+   BAR CHART
+════════════════════════════════════════ */
+function buildBurialChart(){
+  const el=document.getElementById('burial-chart');
+  if(!el||el.children.length>0)return;
+  const vals=[3,4,5,3,2,4,6,4,3,2,2,0];
+  const max=Math.max(...vals);
+  vals.forEach(v=>{
+    const col=document.createElement('div');
+    col.className='bar-col';
+    const bar=document.createElement('div');
+    bar.className='bar';
+    bar.style.height='0px';
+    bar.title=v+' burials';
+    col.appendChild(bar);
+    el.appendChild(col);
+    setTimeout(()=>{bar.style.height=Math.round((v/max)*90)+'px';},200);
+  });
+}
+
+function buildCapBars(){
+  const el=document.getElementById('cap-bars');
+  if(!el||el.children.length>0)return;
+  const sections=[
+    {name:'Section A',pct:92,color:'var(--red)'},
+    {name:'Section B',pct:78,color:'var(--amber)'},
+    {name:'Section C',pct:34,color:'var(--emerald)'},
+    {name:'Section D',pct:65,color:'var(--amber)'},
+    {name:'Section E',pct:28,color:'var(--emerald)'},
+    {name:'Section F',pct:55,color:'var(--amber)'},
+  ];
+  sections.forEach(s=>{
+    el.innerHTML+=`
+      <div class="capacity-bar-wrap">
+        <div class="cap-label"><span class="cap-name">${s.name}</span><span class="cap-pct">${s.pct}%</span></div>
+        <div class="cap-track"><div class="cap-fill" style="width:0%;background:${s.color}" data-pct="${s.pct}"></div></div>
+      </div>`;
+  });
+  setTimeout(()=>{
+    el.querySelectorAll('.cap-fill').forEach(f=>{f.style.width=f.dataset.pct+'%';});
+  },300);
+}
+
+/* ════════════════════════════════════════
+   AUTH / ROUTING
+════════════════════════════════════════ */
+let currentRole='';
+
+function loginAs(role){
+  currentRole=role;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  if(role==='user'){
+    document.getElementById('screen-public').classList.add('active');
+    setTimeout(initPubMap,100);
+  } else {
+    document.getElementById('screen-app').classList.add('active');
+    setupAppShell(role);
+  }
+  setTimeout(()=>{const s=document.getElementById('pwa-snack');if(s)s.style.display='flex';},3000);
+}
+
+function logout(){
+  currentRole='';
+  [pubMap,adminMap,planningMap].forEach(m=>{if(m)m.remove();});
+  pubMap=adminMap=planningMap=null;
+  Object.keys(mapsInit).forEach(k=>mapsInit[k]=false);
+  pubMarkers=[];adminMarkers=[];
+  document.getElementById('col-grid').innerHTML='';
+  document.getElementById('cap-bars').innerHTML='';
+  document.getElementById('burial-chart').innerHTML='';
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-auth').classList.add('active');
+}
+
+function setupAppShell(role){
+  const info=roleInfo[role];
+  document.getElementById('rb-chip').textContent=info.badge;
+  document.getElementById('rb-chip').className='role-badge '+info.rb;
+  document.getElementById('topbar-avatar').textContent=info.av;
+  document.getElementById('sb-avatar').textContent=info.av;
+  document.getElementById('sb-name').textContent=info.name;
+  document.getElementById('sb-role').textContent=info.role;
+  buildAppNav(role);
+  const first=navConfigs[role][0];
+  activateAppPanel(first.id,first.panel);
+}
+
+function buildAppNav(role){
+  const nav=document.getElementById('app-sidebar-nav');
+  nav.innerHTML='';
+  navConfigs[role].forEach((item,i)=>{
+    const el=document.createElement('div');
+    el.className='nav-item'+(i===0?' active':'');
+    el.id='anav-'+item.id;
+    el.innerHTML=`<span class="nav-ico">${item.ico}</span><span class="nav-txt">${item.label}</span>${item.badge?`<span class="nav-badge">${item.badge}</span>`:''}`;
+    el.onclick=()=>activateAppPanel(item.id,item.panel);
+    nav.appendChild(el);
+  });
+}
+
+function activateAppPanel(navId,panelId){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  const nav=document.getElementById('anav-'+navId);
+  if(nav)nav.classList.add('active');
+  document.querySelectorAll('#main-panels .panel').forEach(p=>p.classList.remove('active'));
+  const panel=document.getElementById(panelId);
+  if(panel)panel.classList.add('active');
+  // Lazy init maps/components
+  setTimeout(()=>{
+    if(panelId==='panel-admin-map')initAdminMap();
+    if(panelId==='panel-columbarium'){buildColGrid(); document.getElementById('col-search').addEventListener('input', filterColGrid);}
+    if(panelId==='panel-planning')initPlanningMap();
+    if(panelId==='panel-mayor-dash'){buildBurialChart();}
+    buildCapBars();
+    // Force Leaflet resize
+    [adminMap,planningMap].forEach(m=>{if(m)m.invalidateSize();});
+  },120);
+}
+
+/* ════════════════════════════════════════
+   PUBLIC SIDEBAR
+════════════════════════════════════════ */
+function togglePubSidebar(){
+  document.getElementById('pub-sidebar').classList.toggle('open');
+}
+function switchPubPanel(panel){
+  if(panel === 'search'){
+    alert('Search Results / Filters: Use the search bar above to find cemeteries, graves, or locations.');
+  } else if(panel === 'layers'){
+    alert('Map Layers: Toggle between satellite, terrain, and standard map views.');
+  } else if(panel === 'stats'){
+    alert('Public Statistics: Total plots: 486 | Available: 142 | Occupied: 318 | Reserved: 26');
+  } else if(panel === 'about'){
+    alert('About GraveTrak: Geospatial Cemetery Management System v2.0 - City Government GIS Platform');
+  } else {
+    alert('Cemetery Overview: Explore our cemetery locations and grave information on the map.');
+  }
+  togglePubSidebar();
+}
+
+/* ════════════════════════════════════════
+   AUTH TOGGLE
+════════════════════════════════════════ */
+function toggleRegister(){
+  const l=document.getElementById('auth-login-form');
+  const r=document.getElementById('auth-register-form');
+  if(l.style.display==='none'){l.style.display='';r.style.display='none';}
+  else{l.style.display='none';r.style.display='';}
+}
+
+function showAuth(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-auth').classList.add('active');
+}
+
+function showLanding(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-public').classList.add('active');
+  // Ensure map renders properly
+  setTimeout(()=>{if(pubMap) pubMap.invalidateSize();},100);
+}
+
+// Validate login before proceeding
+function validateAndLogin(role){
+  const loginForm = document.getElementById('auth-login-form');
+  const registerForm = document.getElementById('auth-register-form');
+  
+  if(loginForm.style.display !== 'none'){
+    // Login form validation
+    const email = loginForm.querySelector('input[type="email"]').value.trim();
+    const password = loginForm.querySelector('input[type="password"]').value.trim();
+    
+    if(!email || !password){
+      alert('Please enter both email and password to sign in.');
+      return;
+    }
+  } else if(registerForm.style.display !== 'none'){
+    // Register form validation
+    const firstName = registerForm.querySelector('input[placeholder="Juan"]').value.trim();
+    const lastName = registerForm.querySelector('input[placeholder="Cruz"]').value.trim();
+    const email = registerForm.querySelector('input[type="email"]').value.trim();
+    const password = registerForm.querySelector('input[placeholder="Min. 8 characters"]').value.trim();
+    const confirmPass = registerForm.querySelector('input[placeholder="Re-enter password"]').value.trim();
+    
+    if(!firstName || !lastName || !email || !password || !confirmPass){
+      alert('Please fill in all fields to create an account.');
+      return;
+    }
+    
+    if(password !== confirmPass){
+      alert('Passwords do not match.');
+      return;
+    }
+  }
+  
+  // Validation passed - proceed to login
+  loginAs(role);
+}
+
+// Initialize landing page map
+initPubMap();
+  </script>
+</body>
+</html>
